@@ -301,9 +301,10 @@ function vPlan(){
 }
 function plBind(){$('#plPrev').onclick=()=>{plStart=addD(plStart,-7);vPlan();};$('#plNext').onclick=()=>{plStart=addD(plStart,7);vPlan();};$('#plNow').onclick=()=>{plStart=monOf(TODAY);vPlan();};
   $('#plRe').onclick=()=>{SPLAN=null;vPlan();};const q=$('#plQ');q.oninput=()=>{plQ=q.value.trim();const p=q.selectionStart;vPlan();const q2=$('#plQ');q2.focus();q2.setSelectionRange(p,p);};}
+let scG=false;   /* 11 ธ.ค. 69 ดิวขอ: กราฟแท่งคะแนนรายเดือน เลือกเดือนได้ */
 let scAll=false;   // คะแนนรายเดือน ทุกเดือนในตารางเดียว (พี่ฝน 6 พ.ย. 69)
-function scSeg(){return '<div class="filters noprint"><div class="seg"><button class="'+(scAll?'':'on')+'" data-sc="0">เดือนที่เลือก</button><button class="'+(scAll?'on':'')+'" data-sc="1">📅 คะแนนแต่ละเดือน</button></div>'+'<button class="btn" id="scXl">📊 Excel คะแนนช่าง</button><button class="btn pri" onclick="window.print()">⬇ PDF '+(scAll?'คะแนนทุกเดือน':'เดือนนี้')+'</button></div>';}   // PDF รายเดือน (พี่ฝน 6 พ.ย. 69)
-function scSegBind(){const sx=document.getElementById('scXl');if(sx)sx.onclick=()=>scoreXlsx(sx);document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{scAll=b.dataset.sc==='1';vScore();});}
+function scSeg(){return '<div class="filters noprint"><div class="seg"><button class="'+(scAll||scG?'':'on')+'" data-sc="0">เดือนที่เลือก</button><button class="'+(scG?'on':'')+'" data-sc="2">📊 กราฟแท่ง</button><button class="'+(scAll?'on':'')+'" data-sc="1">📅 คะแนนแต่ละเดือน</button></div>'+'<button class="btn" id="scXl">📊 Excel คะแนนช่าง</button><button class="btn pri" onclick="window.print()">⬇ PDF '+(scAll?'คะแนนทุกเดือน':'เดือนนี้')+'</button></div>';}   // PDF รายเดือน (พี่ฝน 6 พ.ย. 69)
+function scSegBind(){const sx=document.getElementById('scXl');if(sx)sx.onclick=()=>scoreXlsx(sx);document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{scAll=b.dataset.sc==='1';scG=b.dataset.sc==='2';vScore();});}
 function vScoreAll(){
   const ms=[...new Set(RECS.map(r=>r.dateKey.slice(0,7)))].sort();
   const rows=TECHS.map(t=>{const per=ms.map(m=>RECS.filter(r=>r.tech===t.name&&r.status==='ผ่าน'&&r.dateKey.slice(0,7)===m).reduce((a,r)=>a+r.pt,0));return {t:t,per:per,tot:per.reduce((a,b)=>a+b,0)};}).sort((a,b)=>b.tot-a.tot);
@@ -314,7 +315,26 @@ function vScoreAll(){
   $('#view').innerHTML=h+'</table></div>';scSegBind();
   document.querySelectorAll('[data-tech]').forEach(tr=>tr.onclick=()=>{fTech=tr.dataset.tech;fStat='ทั้งหมด';go('rv');});
 }
+function vScoreGraph(){
+  const TM=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const mLbl=m=>TM[+m.slice(5)-1]+' '+String((+m.slice(0,4)+543)%100);
+  const ms=[...new Set(RECS.map(r=>r.dateKey.slice(0,7)).concat([TODAY.slice(0,7)]))].sort();
+  const sum=(t,m)=>RECS.filter(r=>(!t||r.tech===t)&&r.status==='ผ่าน'&&r.dateKey.slice(0,7)===m).reduce((a,r)=>a+r.pt,0);
+  const tot=ms.map(m=>({m:m,v:sum('',m)})),tmax=Math.max(1,...tot.map(x=>x.v));
+  const rows=TECHS.map(t=>({t:t,v:sum(t.name,month)})).sort((a,b)=>b.v-a.v),max=Math.max(1,...rows.map(r=>r.v)),all=rows.reduce((a,r)=>a+r.v,0);
+  let h=scSeg()+'<div class="box"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><b style="color:var(--brand);font-size:15px">🏆 คะแนนช่าง เดือน</b><select id="scgM" style="border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:14px;font-family:inherit">'+ms.slice().reverse().map(m=>'<option value="'+m+'"'+(m===month?' selected':'')+'>'+MONF[+m.slice(5)-1]+' '+(+m.slice(0,4)+543)+'</option>').join('')+'</select><span style="color:var(--mut);font-size:13px">รวม <b style="color:var(--txt)">'+all.toLocaleString()+'</b> คะแนน · ช่าง '+rows.length+' คน</span></div>'+
+    '<div style="font-size:11.5px;color:var(--mut);margin-bottom:8px"><span style="display:inline-block;width:10px;height:10px;background:var(--brand);border-radius:2px"></span> กทม./ปริมณฑล &nbsp; <span style="display:inline-block;width:10px;height:10px;background:var(--gold);border-radius:2px"></span> ต่างจังหวัด · กดแท่งเพื่อดูรายงานของช่างคนนั้น</div>';
+  rows.forEach((r,i)=>{const c=isBkk(r.t)?'var(--brand)':'var(--gold)';
+    h+='<div class="scgr" data-tech="'+esc(r.t.name)+'" style="display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer"><div style="width:34%;max-width:230px;font-size:12.5px;text-align:right;line-height:1.25;overflow:hidden">'+(i+1)+'. '+esc(dnT(r.t))+'</div><div style="flex:1;display:flex;align-items:center;gap:6px"><div style="height:20px;border-radius:5px;background:'+c+';width:'+(r.v?Math.max(1.5,r.v/max*100):0)+'%"></div><b style="font-size:13px;color:'+(r.v?'var(--txt)':'#bbb')+'">'+r.v.toLocaleString()+'</b></div></div>';});
+  h+='</div><div class="box"><h3 style="margin:0 0 10px">📅 คะแนนรวมทุกคน แต่ละเดือน <span style="font-weight:400;font-size:12px;color:var(--mut)">· กดแท่งเพื่อเลือกเดือน</span></h3><div style="display:flex;align-items:flex-end;gap:8px;height:190px;overflow-x:auto;padding-top:18px">'+
+    tot.map(x=>'<div data-scm="'+x.m+'" style="flex:1;min-width:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer"><b style="font-size:11.5px;margin-bottom:3px">'+x.v.toLocaleString()+'</b><div style="width:70%;border-radius:5px 5px 0 0;background:'+(x.m===month?'var(--brand)':'var(--gold)')+';height:'+(x.v?Math.max(2,x.v/tmax*140):0)+'px"></div><div style="font-size:11.5px;margin-top:4px;'+(x.m===month?'font-weight:800;color:var(--brand)':'color:var(--mut)')+'">'+mLbl(x.m)+'</div></div>').join('')+'</div></div>';
+  $('#view').innerHTML=h;scSegBind();
+  $('#scgM').onchange=e=>setMonth(e.target.value);
+  document.querySelectorAll('[data-scm]').forEach(b=>b.onclick=()=>setMonth(b.dataset.scm));
+  document.querySelectorAll('.scgr[data-tech]').forEach(tr=>tr.onclick=()=>{fTech=tr.dataset.tech;fStat='ทั้งหมด';go('rv');});
+}
 function vScore(){
+  if(scG)return vScoreGraph();
   if(scAll)return vScoreAll();
   const rows=TECHS.map(t=>{const m=RECS.filter(r=>r.tech===t.name&&inMonth(r));const ok=m.filter(r=>r.status==='ผ่าน');
     return {t:t,pts:ok.reduce((a,r)=>a+r.pt,0),nOk:ok.length,wait:m.filter(r=>r.status==='รอตรวจ'||r.status==='รอเอกสาร').reduce((a,r)=>a+r.pt,0),no:m.filter(r=>r.status==='ไม่ผ่าน').length,k1:m.filter(r=>r.code==='K1').length,
