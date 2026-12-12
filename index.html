@@ -1234,7 +1234,7 @@ var syStAt=0;   // ดึงผลตรวจจาก Dashboard มานั�
 function syncStatus(){ if(!SYNC_URL||!currentTech||Date.now()-syStAt<60000) return; syStAt=Date.now();
   fetch(SYNC_URL+'?op=status&app=tech&who='+encodeURIComponent(currentTech.name)).then(function(r){return r.json();}).then(function(j){ if(!j||!j.ok) return;
     var m={}; j.list.forEach(function(x){ m[x.id]=x; }); var a=getReports(), ch=0;
-    a.forEach(function(r){ var x=m[r.id]; if(x&&(r.status!==x.status||(r.reason||'')!==x.reason)){ r.status=x.status; r.reason=x.reason; r.reviewBy=x.by; ch=1; } });
+    a.forEach(function(r){ var x=m[r.id]; if(x&&x.by&&r.reviewBy!==x.by){ r.reviewBy=x.by; ch=1; } if(x&&(r.status!==x.status||(r.reason||'')!==x.reason)){ r.status=x.status; r.reason=x.reason; r.reviewBy=x.by; ch=1; } });
     if(ch){ saveReports(a); try{ if(!$('#scoreBody').closest('.hidden')) renderScore(); }catch(e){} } }).catch(function(){}); }
 /* ===== ✉️ ร่างอีเมลส่งรายงาน — เปิดแอปเมลของช่างเอง ส่งจากเมลช่าง (ระบบไม่ส่ง) ===== */
 const MAIL_TO_TECH='workreport.kosin@gmail.com,kosie_y@yahoo.com';
@@ -1359,14 +1359,14 @@ function renderScore(){
   if(docs.length){h+='<div class="sechead">⏳ รอแนบใบ maintenance ('+docs.length+')</div>';docs.forEach(r=>{const dl=r.docDeadline?daysLeft(r.docDeadline):DOC_GRACE_DAYS;const cls=dl<=2?'st-no':'st-wait';h+='<div class="docbox"><div class="r1"><span class="nm">'+r.code+' · '+esc(r.label)+'</span><span class="badge '+cls+'">เหลือ '+(dl<0?0:dl)+' วัน</span></div><div class="meta">'+r.dateTh+' · '+esc(r.hospital)+' (รอเอกสาร)</div><div class="docbtn" data-doc="'+r.id+'">📷 แนบใบ maintenance</div></div>';});}
   h+='<div class="sechead" style="margin-top:6px">งานเดือนนี้</div>';
   if(!recs.length)h+='<div style="font-size:12.5px;color:var(--mut);text-align:center;padding:20px">ยังไม่มีงานในเดือนนี้</div>';
-  recs.slice().reverse().forEach(r=>{const pt=r.status==='ไม่ผ่าน'?'<span class="badge st-no">ไม่นับ'+(r.reason?' · '+esc(r.reason):'')+'</span>':'<span class="badge st-ok">✅ +'+(+r.points||0)+'</span>'+(r.status==='รอเอกสาร'?' '+statusBadge(r.status):'');
+  recs.slice().reverse().forEach(r=>{const pt=r.status==='ไม่ผ่าน'?'<span class="badge st-no">ไม่นับ'+(r.reason?' · '+esc(r.reason):'')+(r.reviewBy?' · โดย '+esc(r.reviewBy):'')+'</span>':'<span class="badge st-ok">✅ +'+(+r.points||0)+'</span>'+(r.status==='รอเอกสาร'?' '+statusBadge(r.status):'');
     h+='<div class="rec"><div class="r1"><span class="nm">'+r.code+' · '+esc(cleanLabel(r))+'</span>'+pt+'</div><div class="meta">'+r.dateTh+' · '+esc(r.hospital)+'</div></div>';});
   h+='<div style="font-size:10.5px;color:var(--mut);text-align:center;margin-top:12px">คะแนนนับอัตโนมัติทุกงานที่ส่ง'+(SUBMIT_URL?'':' · โหมดทดลอง')+'</div><div class="ver">'+verText()+'</div>';
   $('#scoreBody').innerHTML=h;
   $$('#scoreBody [data-m]').forEach(b=>b.onclick=()=>{if(b.disabled)return;scoreMonth=b.dataset.m;renderScore();});
   $$('#scoreBody [data-doc]').forEach(b=>b.onclick=()=>{docRecId=b.getAttribute('data-doc');activeCode=null;$('#photoInput').click();});
 }
-const APP_VER='v2.39 · 12 ธ.ค. 69';
+const APP_VER='v2.40 · 12 ธ.ค. 69';
 function verText(){return 'รายงานงานช่าง '+APP_VER+' · Developed by KOSIN';}
 function completeDoc(id,f){const all=getReports();const r=all.find(x=>x.id===id);if(r&&f)resizeImageBlob(f,1280,0.68).then(d=>syncPush({op:'doc',id:id,dateKey:r.dateKey,tech:r.tech,add:[d]})).catch(()=>{});if(r){r.status='รอตรวจ';r.docDeadline='';r.photoCount=(r.photoCount||0)+1;saveReports(all);}renderScore();if(SUBMIT_URL)fetch(SUBMIT_URL,{method:'POST',body:JSON.stringify({action:'adddoc',id:id})}).catch(()=>{});}
 
