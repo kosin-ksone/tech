@@ -235,7 +235,8 @@
         <div id="boothCtrl" class="card hidden" style="margin-bottom:12px"></div>
         <div id="dayPlaces"></div>
         <div class="card">
-          <div class="lbl">📅 วันที่ <span id="today" style="color:var(--txt);font-weight:600"></span><button id="backdateBtn" type="button" style="margin-left:auto;font-size:11px;border:1px solid var(--line2);border-radius:20px;padding:3px 10px;background:#fff;cursor:pointer;color:var(--accent)">เลือกวันย้อนหลัง</button></div>
+          <div class="lbl">📅 วันที่ <span id="today" style="color:var(--txt);font-weight:600"></span><button id="backdateBtn" type="button" style="margin-left:auto;font-size:11px;border:1px solid var(--line2);border-radius:20px;padding:3px 10px;background:#fff;cursor:pointer;color:var(--accent)">เลือกวันย้อนหลัง</button><button id="leaveBtn" type="button" style="margin-left:6px;font-size:11px;border:1px solid #9DC3E6;border-radius:20px;padding:3px 10px;background:#EAF3FB;cursor:pointer;color:#1F4E79;font-weight:700">🏖 แจ้งลา</button></div>
+          <div id="leaveNote" class="hidden" style="margin-top:8px;background:#EAF3FB;color:#1F4E79;border-radius:10px;padding:8px 10px;font-size:12px"></div>
           <div id="backdatePanel" class="hidden" style="margin:8px 0 4px;padding:10px;background:var(--amber-bg);border-radius:10px">
             <div style="font-size:11px;color:var(--amber);margin-bottom:6px">เลือกวันที่ทำงานจริง (ย้อนหลังได้เฉพาะสัปดาห์นี้ จ.–อา.)</div>
             <input type="date" id="backdateDate" class="field">
@@ -933,10 +934,53 @@ function onBackdate(){
   if(d&&!inEditWin(d)){$('#backdateDate').value='';showModal({icon:'🔒',iconBg:'var(--danger-bg)',iconFg:'var(--danger)',title:'เลยสัปดาห์แล้ว',body:'เพิ่มรายงานได้เฉพาะวันในสัปดาห์นี้ (จันทร์ – อาทิตย์) ค่ะ',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});reportDate=null;$('#today').textContent=todayStr();applyHos();return;}
   if(d){reportDate={key:d,th:thFromKey(d)};$('#today').innerHTML=reportDate.th+' <span style="color:var(--amber);font-size:11px;font-weight:400">· ย้อนหลัง</span>';}
   else{reportDate=null;$('#today').textContent=todayStr();}
-  applyHos();
+  applyHos();lvNotePaint();
 }
 $('#backdateDate').onchange=onBackdate;
-function clearBackdate(){reportDate=null;$('#backdateDate').value='';$('#today').textContent=todayStr();$('#backdatePanel').classList.add('hidden');}
+function clearBackdate(){reportDate=null;$('#backdateDate').value='';$('#today').textContent=todayStr();$('#backdatePanel').classList.add('hidden');lvNotePaint();}
+/* ===== v2.45 (15 ธ.ค. 69) แจ้งลา — ช่างขอ: วันลาไม่ถูกนับว่าขาดส่งรายงาน ===== */
+const LV_KEY='kosin_leaves', LV_TYPES=['ลาป่วย','ลากิจ','ลาพักร้อน','ลาอื่นๆ'], LV_PER=['ทั้งวัน','ครึ่งเช้า','ครึ่งบ่าย'];
+function lvAll(){try{return JSON.parse(localStorage.getItem(LV_KEY)||'[]')}catch(e){return[]}}
+function lvSave(a){try{localStorage.setItem(LV_KEY,JSON.stringify(a));}catch(e){}}
+function myLeaves(){return currentTech?lvAll().filter(x=>x.tech===currentTech.name&&!x.del):[];}
+function leaveOf(dk){return myLeaves().find(x=>x.dateKey===dk)||null;}
+function lvTxt(x){return '🏖 '+x.type+(x.period&&x.period!=='ทั้งวัน'?' ('+x.period+')':'')+(x.note?' · '+x.note:'');}
+function lvNotePaint(){const el=$('#leaveNote');if(!el)return;const x=currentTech?leaveOf(effDateKey()):null;el.classList.toggle('hidden',!x);el.innerHTML=x?('วันนี้แจ้ง <b>'+esc(lvTxt(x))+'</b> แล้ว'+(x.period!=='ทั้งวัน'?' — อีกครึ่งวันที่ทำงาน เขียนรายงานตามปกติ':' — ไม่ต้องส่งรายงานวันนี้')):'';}
+function lvPull(){ if(!SYNC_URL||!currentTech)return; fetch(SYNC_URL+'?op=leaves&app=tech&who='+encodeURIComponent(currentTech.name)+'&from='+addDays(weekStartKey(),-42)).then(r=>r.json()).then(j=>{ if(!j||!j.ok||!j.list)return; const a=lvAll(); j.list.forEach(v=>{ if(!a.some(x=>x.id===v.id)) a.push({id:v.id,tech:v.who,dateKey:v.dateKey,type:v.type,period:v.period,note:v.note}); }); lvSave(a); lvNotePaint(); }).catch(()=>{}); }
+function leaveModal(){
+  if(!currentTech)return; lvPull();
+  const host=document.getElementById('modalHost')||document.body, ov=document.createElement('div'), min=weekStartKey(), max=addDays(todayKey(),60);
+  ov.style.cssText='position:fixed;inset:0;background:rgba(10,14,25,.55);z-index:10000;display:flex;align-items:flex-end;justify-content:center';
+  const inp='width:100%;box-sizing:border-box;border:1px solid #d6d9e0;border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;margin:3px 0 10px;background:#fff';
+  const chip=(n,v,on)=>'<label style="display:inline-flex;align-items:center;gap:4px;border:1.5px solid #9DC3E6;border-radius:20px;padding:6px 11px;margin:0 6px 6px 0;font-size:13px;cursor:pointer;background:'+(on?'#EAF3FB':'#fff')+'"><input type="radio" name="'+n+'" value="'+v+'"'+(on?' checked':'')+'>'+v+'</label>';
+  const draw=()=>{ const up=myLeaves().filter(x=>x.dateKey>=min).sort((a,b)=>a.dateKey<b.dateKey?-1:1);
+    ov.querySelector('#lvList').innerHTML=up.length?('<div style="font-size:12.5px;font-weight:700;color:#444;margin:4px 0 6px">วันลาที่แจ้งไว้</div>'+up.map(x=>'<div style="display:flex;align-items:center;gap:8px;border:1px solid #e3e6ea;border-radius:10px;padding:7px 10px;margin-bottom:6px;font-size:13px"><div style="flex:1"><b>'+esc(thFromKey(x.dateKey))+'</b><br>'+esc(lvTxt(x))+'</div>'+(x.dateKey>todayKey()?'<button data-cx="'+x.id+'" style="border:1px solid #f1b8b4;background:#fdecea;color:#b3261e;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer">ยกเลิก</button>':'<span style="font-size:11px;color:#999">🔒</span>')+'</div>').join('')):'';
+    [].forEach.call(ov.querySelectorAll('[data-cx]'),b=>b.onclick=()=>{ if(!b.dataset.ok){b.dataset.ok=1;b.textContent='แตะอีกครั้ง';return;} const a=lvAll();a.forEach(x=>{if(x.id===b.dataset.cx){x.del=1;syncPush({op:'leave',rec:Object.assign({},x)});}});lvSave(a);draw();lvNotePaint();}); };
+  ov.innerHTML='<div style="background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px 20px;box-sizing:border-box">'
+    +'<div style="font-weight:800;font-size:16px;color:#1F4E79">🏖 แจ้งลา</div><div style="font-size:12px;color:#888;margin:2px 0 12px">แจ้งแล้ววันนั้นไม่นับว่าขาดส่งรายงาน · แจ้งย้อนหลังได้ถึงวันจันทร์ของสัปดาห์นี้ · แจ้งล่วงหน้าได้</div>'
+    +'<div style="font-size:12.5px;font-weight:700;color:#444">วันที่ลา</div><input type="date" id="lvDate" min="'+min+'" max="'+max+'" value="'+effDateKey()+'" style="'+inp+'">'
+    +'<div style="font-size:12.5px;font-weight:700;color:#444;margin-bottom:4px">ประเภท</div><div>'+LV_TYPES.map((t,i)=>chip('lvT',t,i===0)).join('')+'</div>'
+    +'<div style="font-size:12.5px;font-weight:700;color:#444;margin:6px 0 4px">ช่วงเวลา</div><div>'+LV_PER.map((t,i)=>chip('lvP',t,i===0)).join('')+'</div>'
+    +'<div style="font-size:12.5px;font-weight:700;color:#444;margin-top:6px">หมายเหตุ (ถ้ามี)</div><input id="lvNoteIn" placeholder="เช่น ไปหาหมอ / ธุระที่บ้าน" style="'+inp+'">'
+    +'<div style="display:flex;gap:8px"><button id="lvSave" style="flex:1;padding:12px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:0;background:#1F4E79;color:#fff">บันทึกวันลา</button><button id="lvNo" style="flex:1;padding:12px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;border:1px solid #d6d9e0;background:#fff">ปิด</button></div>'
+    +'<div id="lvList" style="margin-top:14px"></div></div>';
+  host.appendChild(ov); draw();
+  [].forEach.call(ov.querySelectorAll('input[type=radio]'),r=>r.onchange=()=>[].forEach.call(ov.querySelectorAll('input[name='+r.name+']'),x=>x.parentNode.style.background=x.checked?'#EAF3FB':'#fff'));
+  ov.querySelector('#lvNo').onclick=()=>ov.remove();
+  ov.querySelector('#lvSave').onclick=()=>{
+    const dk=ov.querySelector('#lvDate').value, ty=(ov.querySelector('input[name=lvT]:checked')||{}).value, pe=(ov.querySelector('input[name=lvP]:checked')||{}).value, nt=ov.querySelector('#lvNoteIn').value.trim();
+    const bad=m=>showModal({icon:'🏖',iconBg:'#EAF3FB',iconFg:'#1F4E79',title:'ยังบันทึกไม่ได้',body:m,buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});
+    if(!dk)return bad('เลือกวันที่ลาก่อนนะคะ');
+    if(dk<min)return bad('แจ้งลาย้อนหลังได้ถึงวันจันทร์ของสัปดาห์นี้เท่านั้นค่ะ');
+    if(dk>max)return bad('แจ้งล่วงหน้าได้ไม่เกิน 60 วันค่ะ');
+    if(leaveOf(dk))return bad('วันที่ '+thFromKey(dk)+' แจ้งลาไว้แล้ว ('+lvTxt(leaveOf(dk))+')'+(dk>todayKey()?'<br>ถ้าจะเปลี่ยน กด ยกเลิก ของเดิมก่อน':''));
+    const x={id:'LV'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),tech:currentTech.name,dateKey:dk,type:ty||'ลาอื่นๆ',period:pe||'ทั้งวัน',note:nt,ts:new Date().toISOString()};
+    const a=lvAll();a.push(x);lvSave(a);syncPush({op:'leave',rec:Object.assign({},x)});
+    ov.remove(); lvNotePaint(); if($('#mineBody'))try{renderMine();}catch(e){}
+    showModal({icon:'✅',iconBg:'#EAF3FB',iconFg:'#1F4E79',title:'บันทึกวันลาแล้ว',body:esc(thFromKey(dk))+'<br>'+esc(lvTxt(x))+'<br><small>วันนี้ไม่นับว่าขาดส่งรายงาน</small>',buttons:[{label:'ตกลง',val:'ok',cls:'pri'}]});
+  };
+}
+$('#leaveBtn').onclick=leaveModal;setTimeout(()=>{lvPull();lvNotePaint();},2500);
 function isDupReport(name){return getReports().some(r=>(r.tech===currentTech.name)&&r.hospital===name&&r.dateKey===effDateKey());}
 
 /* ===== SUBMIT ===== */
@@ -1129,12 +1173,12 @@ function recsOfWeek(ws){const end=addDays(ws,6);return myRecs().filter(r=>r.date
 function weekDays(ws){
   const recs=recsOfWeek(ws);const out=[];
   for(let k=0;k<7;k++){const dk=addDays(ws,k);const items=recs.filter(r=>r.dateKey===dk);const di=dayInfo(dk);
-    out.push({dk:dk,d:kd(dk),off:!items.length&&di.off,offName:di.name||'',items:items});}
+    out.push({dk:dk,d:kd(dk),off:!items.length&&di.off,offName:di.name||'',items:items,lv:leaveOf(dk)});}
   return out;
 }
 // ทั้งเดือน: วันที่ 1 ถึงวันสุดท้าย
 function monthDays(y,m){const last=new Date(y,m+1,0).getDate(),out=[];
-  for(let n=1;n<=last;n++){const dk=dkey(new Date(y,m,n)),items=myRecs().filter(r=>r.dateKey===dk),di=dayInfo(dk);out.push({dk:dk,d:kd(dk),off:!items.length&&di.off,offName:di.name||'',items:items});}
+  for(let n=1;n<=last;n++){const dk=dkey(new Date(y,m,n)),items=myRecs().filter(r=>r.dateKey===dk),di=dayInfo(dk);out.push({dk:dk,d:kd(dk),off:!items.length&&di.off,offName:di.name||'',items:items,lv:leaveOf(dk)});}
   return out;}
 function cleanLabel(r){return r.desc?r.label.replace(' — '+r.desc,''):r.label;}
 let mineWeek=null;
@@ -1283,7 +1327,7 @@ function renderMine(){ syncStatus(); syncPull(); bellPull();
   if(nRec)h+='<div class="wkstate" style="background:var(--gold-bg);color:var(--brand-dark)">📝 บันทึกไว้ '+nRec+' งาน · '+days.reduce((a,d)=>a+d.items.reduce((b,r)=>b+(r.photoCount||0),0),0)+' รูป</div>';
   days.forEach(d=>{
     const dname=TH_DOW_S[d.d.getDay()]+' '+todayStr(d.d).replace(/ \d+$/,'');
-    if(!d.items.length){h+='<div class="day off"><div class="dh" style="color:var(--mut2)">'+dname+'<span>'+(d.off?('หยุด'+(d.offName?' · '+d.offName:'')):'ไม่มีรายงาน')+'</span></div></div>';return;}
+    if(!d.items.length){h+='<div class="day off"><div class="dh" style="color:var(--mut2)">'+dname+'<span'+(d.lv?' style="color:#1F4E79;font-weight:700"':'')+'>'+(d.lv?esc(lvTxt(d.lv)):d.off?('หยุด'+(d.offName?' · '+d.offName:'')):'ไม่มีรายงาน')+'</span></div></div>';return;}
     const nPh=d.items.reduce((a,r)=>a+(r.photoCount||0),0);
     h+='<div class="day"><div class="dh">'+dname+'<span>📷 '+nPh+' รูป <button class="dbtn" data-day="'+d.dk+'">⬇ PDF วันนี้</button><button class="dbtn" data-xday="'+d.dk+'">📊 Excel</button></span></div>';
     // แยกกล่องย่อยต่อ รพ. — ใต้ รพ. เป็นงานแต่ละงาน พร้อมรูปของงานนั้น
@@ -1328,7 +1372,7 @@ function weekTableHtml(ws,only,mon){   // only = เฉพาะวันนั�
   (mon?monthDays(mon.y,mon.m):weekDays(ws)).forEach(d=>{
     if(only&&d.dk!==only)return;
     const dn=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'][d.d.getDay()]+' '+d.d.getDate()+' '+['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][d.d.getMonth()]+' '+String((d.d.getFullYear()+543)%100);   // สั้น: จ. 26 ต.ค. 69
-    if(!d.items.length){h+='<tr><td>'+dn+'</td><td colspan="5" class="off">'+(d.off?'วันหยุด'+(d.offName?' · '+esc(d.offName):''):'-')+'</td></tr>';return;}
+    if(!d.items.length){h+='<tr><td>'+dn+'</td><td colspan="5" class="off">'+(d.lv?esc(lvTxt(d.lv).replace('🏖 ','')):d.off?'วันหยุด'+(d.offName?' · '+esc(d.offName):''):'-')+'</td></tr>';return;}
     // แยก 1 แถวต่อ รพ. (งาน/รายละเอียด/ปัญหา/รูป ของ รพ. นั้น) · ช่องวันที่รวมแถว
     const g={},order=[];visitRuns(d.items).forEach((x,i)=>{g[i]=x;order.push(i);});   // ไปที่เดิมซ้ำ (มีที่อื่นคั่น) = แยกแถว · เรียงตามเวลา
     order.forEach((gk,gi)=>{const it=g[gk],hn=it.hos;
@@ -1380,7 +1424,7 @@ function renderScore(){
   $$('#scoreBody [data-m]').forEach(b=>b.onclick=()=>{if(b.disabled)return;scoreMonth=b.dataset.m;renderScore();});
   $$('#scoreBody [data-doc]').forEach(b=>b.onclick=()=>{docRecId=b.getAttribute('data-doc');activeCode=null;$('#photoInput').click();});
 }
-const APP_VER='v2.44 · 15 ธ.ค. 69';
+const APP_VER='v2.45 · 15 ธ.ค. 69';
 function verText(){return 'รายงานงานช่าง '+APP_VER+' · Developed by fonkosin';}
 function completeDoc(id,f){const all=getReports();const r=all.find(x=>x.id===id);if(r&&f)resizeImageBlob(f,1280,0.68).then(d=>syncPush({op:'doc',id:id,dateKey:r.dateKey,tech:r.tech,add:[d]})).catch(()=>{});if(r){r.status='รอตรวจ';r.docDeadline='';r.photoCount=(r.photoCount||0)+1;saveReports(all);}renderScore();if(SUBMIT_URL)fetch(SUBMIT_URL,{method:'POST',body:JSON.stringify({action:'adddoc',id:id})}).catch(()=>{});}
 
