@@ -1165,7 +1165,7 @@ function editRecModal(o){   // o={title,sub,fields:[{k,label,val,rows}],thumbs:[
 }
 function editMine(id){
   const r=getReports().find(x=>x.id===id);if(!r)return;
-  if(!inEditWin(r.dateKey)){showModal({icon:'🔒',title:'ปิดสัปดาห์แล้ว',body:'แก้/ลบได้เฉพาะรายงานของสัปดาห์นี้ (จ.–อา.) ค่ะ',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return;}
+  {showModal({icon:'🔒',title:'แก้รายงานที่ส่งแล้วไม่ได้',body:'เพิ่มงานได้อย่างเดียว — กด บันทึกงานใหม่ (เลือกวันในสัปดาห์นี้ จ.–อา.) ค่ะ',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return;}
   editRecModal({title:'แก้ไขงาน '+r.code+' '+cleanLabel(r),sub:r.dateTh||r.dateKey,thumbs:r.thumbs||[],
     fields:[{k:'hospital',label:'สถานที่ (จำเป็น)',val:r.hospital},{k:'desc',label:'รายละเอียด (จำเป็น)',val:r.desc,rows:3},{k:'note',label:'ปัญหาและแนวทางแก้ไข (จำเป็น)',val:r.note,rows:2}],
     onSave:(v,th,ps)=>{const mm=[];if(!v.hospital)mm.push('สถานที่');if(!v.desc)mm.push('รายละเอียด');if(!v.note)mm.push('ปัญหาและแนวทางแก้ไข');if(mm.length){showModal({icon:'📝',title:'ยังกรอกไม่ครบ',body:'ขาด: '+mm.join(', '),buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return false;}
@@ -1297,7 +1297,7 @@ function renderMine(){ syncStatus(); syncPull(); bellPull();
           (r.note?'<div class="pr">⚠ '+esc(r.note)+'</div>':'')+
           (show.length?'<div class="photos">'+show.map((t,k)=>'<div class="ph-wrap"><img class="ph" src="'+t+'" data-rid="'+r.id+'" data-k="'+k+'">'+(k===3&&th.length>4?'<div class="more">+'+(th.length-4)+'</div>':'')+'</div>').join('')+'</div>':
             (r.photoCount?'<div style="font-size:11px;color:var(--mut2)">📷 '+r.photoCount+' รูป</div>':''))+
-          (inEditWin(r.dateKey)?'<button class="dbtn" style="margin:6px 0 0" data-ed="'+r.id+'">✏️ แก้/ลบ</button>':'<div style="font-size:11px;color:var(--mut2);margin-top:6px">🔒 ปิดสัปดาห์แล้ว แก้/ลบไม่ได้</div>')+'</div>';
+          '<div style="font-size:11px;color:var(--mut2);margin-top:6px">🔒 ส่งแล้ว แก้/ลบไม่ได้ · ต้องการเพิ่ม → บันทึกงานใหม่</div>'+'</div>';   /* 15 ธ.ค. 69 พี่ฝน: แก้รายงานเดิมไม่ได้ เพิ่มได้อย่างเดียว */
       });
       h+='</div>';
     });
@@ -1380,7 +1380,7 @@ function renderScore(){
   $$('#scoreBody [data-m]').forEach(b=>b.onclick=()=>{if(b.disabled)return;scoreMonth=b.dataset.m;renderScore();});
   $$('#scoreBody [data-doc]').forEach(b=>b.onclick=()=>{docRecId=b.getAttribute('data-doc');activeCode=null;$('#photoInput').click();});
 }
-const APP_VER='v2.42 · 15 ธ.ค. 69';
+const APP_VER='v2.43 · 15 ธ.ค. 69';
 function verText(){return 'รายงานงานช่าง '+APP_VER+' · Developed by fonkosin';}
 function completeDoc(id,f){const all=getReports();const r=all.find(x=>x.id===id);if(r&&f)resizeImageBlob(f,1280,0.68).then(d=>syncPush({op:'doc',id:id,dateKey:r.dateKey,tech:r.tech,add:[d]})).catch(()=>{});if(r){r.status='รอตรวจ';r.docDeadline='';r.photoCount=(r.photoCount||0)+1;saveReports(all);}renderScore();if(SUBMIT_URL)fetch(SUBMIT_URL,{method:'POST',body:JSON.stringify({action:'adddoc',id:id})}).catch(()=>{});}
 
