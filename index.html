@@ -745,7 +745,7 @@ function buildTasks(){
         '<div class="task-detail hidden">'+(t.doc?'<div class="docnote">⚠️ '+t.doc+'</div>':'')+
         (t.c==='G1'?'<div class="docdefer" data-defer><div class="cb">✓</div><div class="dt">ยังไม่มีใบเซ็น — <b>แนบภายหลังได้ภายใน '+DOC_GRACE_DAYS+' วัน</b> (แนบรูปงานตอนนี้ก่อน)</div></div>':'')+
         '<input class="desc-in" style="width:100%;border:1px solid '+(t.c==='K1'?'var(--green)':'var(--line2)')+';border-radius:9px;padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;color:var(--txt);margin-bottom:8px" placeholder="'+(t.c==='K1'?'เขียนงานที่ทำ (ยังไม่มีคะแนน — ผู้ตรวจพิจารณา)':'รายละเอียดงานที่ทำ (จำเป็น)')+'">'+
-        '<span class="req miss">ต้องแนบรูป ≥1</span><div class="photos"></div><input class="note-in" placeholder="ปัญหาที่พบ / แนวทางแก้ไข (จำเป็น · ไม่มีปัญหาพิมพ์ ไม่มี)"></div>';
+        '<span class="req miss">ต้องแนบรูป ≥1</span><div class="photos"></div><input class="note-in" placeholder="ปัญหาที่พบ (ถ้ามี)"></div>';
       el.querySelector('.task-row').onclick=()=>toggleTask(t.c,g.id,el);
       el.querySelector('.note-in').oninput=e=>{if(selected[t.c]){selected[t.c].note=e.target.value;saveSession();recalc();}};
       const kd=el.querySelector('.desc-in');if(kd)kd.oninput=e=>{if(selected[t.c]){selected[t.c].desc=e.target.value;recalc();}};
@@ -847,11 +847,11 @@ function recalc(){
   updateHolidayNote();
   const hname=$('#hosInput').value.trim();const missing=sel.filter(s=>s.photos.length===0);
   let ok=true,hint='';
-  missList=[];   /* 15 ธ.ค. 69 ทุกช่องจำเป็น: รูป + รายละเอียด + ปัญหาที่พบ */
+  missList=[];   /* 15 ธ.ค. 69 จำเป็น: รูป + รายละเอียด (ปัญหาที่พบ = ถ้ามี) */
   if(!hname)missList.push('ชื่อสถานที่ / โรงพยาบาล');
   if(!sel.length)missList.push('เลือกงานที่ทำอย่างน้อย 1 งาน');
-  sel.forEach(s=>{const f=[];if(!s.photos.length)f.push('รูปแนบ');if(!(s.desc&&s.desc.trim()))f.push('รายละเอียดงานที่ทำ');if(!(s.note&&s.note.trim()))f.push('ปัญหาที่พบ');
-    const te=document.querySelector('.task[data-code="'+s.code+'"]');if(te){const di=te.querySelector('.desc-in'),ni=te.querySelector('.note-in');if(di)di.classList.toggle('need-in',!(s.desc&&s.desc.trim()));if(ni)ni.classList.toggle('need-in',!(s.note&&s.note.trim()));}
+  sel.forEach(s=>{const f=[];if(!s.photos.length)f.push('รูปแนบ');if(!(s.desc&&s.desc.trim()))f.push('รายละเอียดงานที่ทำ');
+    const te=document.querySelector('.task[data-code="'+s.code+'"]');if(te){const di=te.querySelector('.desc-in'),ni=te.querySelector('.note-in');if(di)di.classList.toggle('need-in',!(s.desc&&s.desc.trim()));}
     if(f.length)missList.push('<b>'+esc(s.label||s.code)+'</b> — ขาด '+f.join(', '));});
   if(missList.length){ok=false;hint=!hname?'• กรอกชื่อสถานที่':!sel.length?'• เลือกงานอย่างน้อย 1 งาน':('• กรอกให้ครบ (ขาด '+missList.length+' งาน)');}
   curPlaceOk=ok;const nDay=(typeof dayPlaces!=='undefined')?dayPlaces.length:0;const curEmpty=!hname&&sel.length===0;
@@ -1031,7 +1031,7 @@ function renderDayPlaces(){
   recalc();
 }
 $('#addPlaceBtn').onclick=async()=>{
-  if(!curPlaceOk){await showModal({icon:'📍',iconBg:'var(--gold-bg)',iconFg:'var(--brand-dark)',title:'ยังเพิ่มไม่ได้',body:'กรอกสถานที่นี้ให้ครบก่อน<br><div style="text-align:left;font-size:13px;margin-top:6px">• '+(missList.length?missList.join('<br>• '):'สถานที่ + งาน + รูป + รายละเอียด + ปัญหาที่พบ')+'</div>',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return;}
+  if(!curPlaceOk){await showModal({icon:'📍',iconBg:'var(--gold-bg)',iconFg:'var(--brand-dark)',title:'ยังเพิ่มไม่ได้',body:'กรอกสถานที่นี้ให้ครบก่อน<br><div style="text-align:left;font-size:13px;margin-top:6px">• '+(missList.length?missList.join('<br>• '):'สถานที่ + งาน + รูป + รายละเอียด')+'</div>',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return;}
   dayPlaces.push(placeSnap());clearPlace();renderDayPlaces();
   window.scrollTo(0,0);
 };
@@ -1051,8 +1051,8 @@ $('#sendBtn').onclick=()=>{
   const sel=Object.values(selected);let el=null;
   if(!$('#hosInput').value.trim())el=$('#hosInput');
   else if(!sel.length){el=$('#tasks');}
-  else{const m=sel.find(s=>!s.photos.length||!(s.desc&&s.desc.trim())||!(s.note&&s.note.trim()));if(m){el=document.querySelector('.task[data-code="'+m.code+'"]');const g=el&&el.closest('.grp');if(g)g.classList.add('open');
-    if(el&&m.photos.length){const fi=!(m.desc&&m.desc.trim())?el.querySelector('.desc-in'):el.querySelector('.note-in');if(fi)el=fi;}}}
+  else{const m=sel.find(s=>!s.photos.length||!(s.desc&&s.desc.trim()));if(m){el=document.querySelector('.task[data-code="'+m.code+'"]');const g=el&&el.closest('.grp');if(g)g.classList.add('open');
+    if(el&&m.photos.length){const fi=el.querySelector('.desc-in');if(fi)el=fi;}}}
   if(missList.length&&(sel.length||$('#hosInput').value.trim()))showModal({icon:'📝',iconBg:'var(--danger-bg)',iconFg:'var(--danger)',title:'ยังกรอกไม่ครบ ส่งไม่ได้',body:'<div style="text-align:left;font-size:13px;line-height:1.7">• '+missList.join('<br>• ')+'</div>',buttons:[{label:'ไปกรอก',val:'ok',cls:'pri'}]});
   if(el){el.scrollIntoView({behavior:'smooth',block:'center'});if(el.focus&&el.tagName==='INPUT')setTimeout(()=>el.focus(),300);el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600);}
 };
@@ -1167,8 +1167,8 @@ function editMine(id){
   const r=getReports().find(x=>x.id===id);if(!r)return;
   {showModal({icon:'🔒',title:'แก้รายงานที่ส่งแล้วไม่ได้',body:'เพิ่มงานได้อย่างเดียว — กด บันทึกงานใหม่ (เลือกวันในสัปดาห์นี้ จ.–อา.) ค่ะ',buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return;}
   editRecModal({title:'แก้ไขงาน '+r.code+' '+cleanLabel(r),sub:r.dateTh||r.dateKey,thumbs:r.thumbs||[],
-    fields:[{k:'hospital',label:'สถานที่ (จำเป็น)',val:r.hospital},{k:'desc',label:'รายละเอียด (จำเป็น)',val:r.desc,rows:3},{k:'note',label:'ปัญหาและแนวทางแก้ไข (จำเป็น)',val:r.note,rows:2}],
-    onSave:(v,th,ps)=>{const mm=[];if(!v.hospital)mm.push('สถานที่');if(!v.desc)mm.push('รายละเอียด');if(!v.note)mm.push('ปัญหาและแนวทางแก้ไข');if(mm.length){showModal({icon:'📝',title:'ยังกรอกไม่ครบ',body:'ขาด: '+mm.join(', '),buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return false;}
+    fields:[{k:'hospital',label:'สถานที่ (จำเป็น)',val:r.hospital},{k:'desc',label:'รายละเอียด (จำเป็น)',val:r.desc,rows:3},{k:'note',label:'ปัญหาและแนวทางแก้ไข',val:r.note,rows:2}],
+    onSave:(v,th,ps)=>{const mm=[];if(!v.hospital)mm.push('สถานที่');if(!v.desc)mm.push('รายละเอียด');if(mm.length){showModal({icon:'📝',title:'ยังกรอกไม่ครบ',body:'ขาด: '+mm.join(', '),buttons:[{label:'รับทราบ',val:'ok',cls:'pri'}]});return false;}
       const a=getReports();a.forEach(x=>{if(x.id===id){const base=cleanLabel(x);x.hospital=v.hospital;x.desc=v.desc;x.label=v.desc&&x.label.indexOf(' — ')>=0?base+' — '+v.desc:base;x.note=v.note;x.thumbs=th;x.photoCount=th.length;x.edited=new Date().toISOString();syncPush({op:'upsert',rec:x,photos:ps});}});
       saveReports(a);renderMine();},
     onDelete:()=>{saveReports(getReports().filter(x=>x.id!==id));syncPush({op:'delete',id:id});renderMine();}});
@@ -1380,7 +1380,7 @@ function renderScore(){
   $$('#scoreBody [data-m]').forEach(b=>b.onclick=()=>{if(b.disabled)return;scoreMonth=b.dataset.m;renderScore();});
   $$('#scoreBody [data-doc]').forEach(b=>b.onclick=()=>{docRecId=b.getAttribute('data-doc');activeCode=null;$('#photoInput').click();});
 }
-const APP_VER='v2.43 · 15 ธ.ค. 69';
+const APP_VER='v2.44 · 15 ธ.ค. 69';
 function verText(){return 'รายงานงานช่าง '+APP_VER+' · Developed by fonkosin';}
 function completeDoc(id,f){const all=getReports();const r=all.find(x=>x.id===id);if(r&&f)resizeImageBlob(f,1280,0.68).then(d=>syncPush({op:'doc',id:id,dateKey:r.dateKey,tech:r.tech,add:[d]})).catch(()=>{});if(r){r.status='รอตรวจ';r.docDeadline='';r.photoCount=(r.photoCount||0)+1;saveReports(all);}renderScore();if(SUBMIT_URL)fetch(SUBMIT_URL,{method:'POST',body:JSON.stringify({action:'adddoc',id:id})}).catch(()=>{});}
 
