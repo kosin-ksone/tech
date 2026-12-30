@@ -162,9 +162,9 @@ function buildDemo(){
   return recs;
 }
 const SKEY='endo_dash_sample';
-function sampleOn(){try{return localStorage.getItem(SKEY)==='1'}catch(e){return false}}
+/* 30 ธ.ค. 69 ลิงก์ตัวอย่าง ?demo → ข้อมูลสมมติเสมอ ไม่โหลดข้อมูลจริง ไม่มีธง KOSIE */const DEMO=(()=>{try{return new URLSearchParams(location.search).has('demo')}catch(e){return false}})();function sampleOn(){if(DEMO)return true;try{return localStorage.getItem(SKEY)==='1'}catch(e){return false}}
 /* แจ้งความผิดปกติให้ KOSIE (เห็นเฉพาะเปิดจาก KOPASS · แค่แจ้ง ไม่ตัดคะแนน) */
-let KP=(()=>{try{return new URLSearchParams(location.search).has('kosie')||sessionStorage.getItem('kp')==='1'||(window.top!==window&&/googleusercontent|script\.google/.test(document.referrer))}catch(e){return false}})();
+let KP=(()=>{try{if(DEMO)return false;return new URLSearchParams(location.search).has('kosie')||sessionStorage.getItem('kp')==='1'||(window.top!==window&&/googleusercontent|script\.google/.test(document.referrer))}catch(e){return false}})();
 try{if(KP)sessionStorage.setItem('kp','1')}catch(e){}
 function mkWarn(o,day){const w=[];(o.dupPh||[]).forEach(q=>w.push('📷 มีรูปส่งซ้ำ — รูปเดียวกับรายงาน '+thD(q.d)+' · '+q.h+' ('+q.w+')'));
   const ds=(o.photoDates&&o.photoDates.length?o.photoDates:(o.photoMeta||[]).map(m=>m.taken)).filter(d=>d&&d!==day);
@@ -549,7 +549,7 @@ function loadLive(){if(!SYNC_URL||sampleOn())return;loadRules();LIVE=false;demoB
   .catch(()=>{$('#demoBar').innerHTML='⚠️ โหลดรายงานไม่สำเร็จ (เน็ต/ระบบ) · <a href="#" onclick="loadLive();return false">ลองใหม่</a>';});}
 const liveBar=()=>LIVE?'🟢 รายงานจริงจากแอปช่าง '+RECS.length+' รายการ · อัปเดต '+String(liveAt.getHours()).padStart(2,'0')+':'+String(liveAt.getMinutes()).padStart(2,'0')+' · <a href="#" onclick="loadLive();return false">โหลดใหม่</a> · <a href="#" id="sampleOn">ดูข้อมูลตัวอย่าง</a>'
   :'⏳ กำลังโหลดรายงานจากแอปช่าง...';
-function demoBar(){const on=sampleOn();$('#demoBar').innerHTML=(on?'🧪 กำลังดู<b>ข้อมูลตัวอย่าง</b> (สมมติ) · ผลตรวจจำไว้ในเครื่องนี้ · <a href="#" id="resetDemo">ล้างผลตรวจ</a> · <a href="#" id="sampleOff">ปิดข้อมูลตัวอย่าง</a>'
+function demoBar(){const on=sampleOn();$('#demoBar').innerHTML=(on?'🧪 กำลังดู<b>ข้อมูลตัวอย่าง</b> (สมมติ) · ผลตรวจจำไว้ในเครื่องนี้ · <a href="#" id="resetDemo">ล้างผลตรวจ</a>'+(DEMO?' · ลิงก์ตัวอย่าง ไม่ใช่ข้อมูลจริง':' · <a href="#" id="sampleOff">ปิดข้อมูลตัวอย่าง</a>')
   :SYNC_URL?liveBar():'📭 ยังไม่มีรายงาน — เมื่อต่อระบบจริง รายงานจากแอปช่างจะขึ้นที่นี่ · <a href="#" id="sampleOn">ดูข้อมูลตัวอย่าง</a>');
   const a=$('#sampleOn'),b=$('#sampleOff'),c=$('#resetDemo');
   if(a)a.onclick=e=>{e.preventDefault();try{localStorage.setItem(SKEY,'1')}catch(x){}seed=7;RECS=buildDemo();applyRev();months();demoBar();go(tab);};
@@ -567,6 +567,7 @@ const KOSIE_H='d935041312d7ea4e6ecc8482eb389194ebfc551fbcef84725f4b80f9257f0dd1'
 (async()=>{try{const t=new URLSearchParams(location.search).get('kosie');
   if(t&&crypto.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
     if(h===KOSIE_H){REVIEWER='คุณโกสีห์ (KOSIE)';KP=true;try{sessionStorage.setItem('endo_dash','1');sessionStorage.setItem('kp','1')}catch(e){}enter();return;}}
+  if(DEMO){REVIEWER='ผู้ชมตัวอย่าง';enter();return;}
   if(sessionStorage.getItem('endo_dash')==='1')enter();}catch(e){}})();
 </script>
 <!-- ===== ตัวดูรูปแบบ KOSIE (พี่ฝน 3 พ.ย. 69) · รูปเรียงต่อกันยาว เลื่อนดู · คลิก/แตะจุดไหนซูมจุดนั้น (สูงสุด 8 เท่า) · คลิกขวา/ปุ่ม ย่อกลับ · ใช้เหมือนกันทุกแอป+Dashboard ===== -->
