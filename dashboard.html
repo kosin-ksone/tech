@@ -567,7 +567,7 @@ const KOSIE_H='d935041312d7ea4e6ecc8482eb389194ebfc551fbcef84725f4b80f9257f0dd1'
 (async()=>{try{const t=new URLSearchParams(location.search).get('kosie');
   if(t&&crypto.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
     if(h===KOSIE_H){REVIEWER='คุณโกสีห์ (KOSIE)';KP=true;try{sessionStorage.setItem('endo_dash','1');sessionStorage.setItem('kp','1')}catch(e){}enter();return;}}
-  if(DEMO){REVIEWER='ผู้ชมตัวอย่าง';enter();return;}
+  if(DEMO){REVIEWER='ผู้ชมตัวอย่าง';if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enter);else setTimeout(enter,0);return;}
   if(sessionStorage.getItem('endo_dash')==='1')enter();}catch(e){}})();
 </script>
 <!-- ===== ตัวดูรูปแบบ KOSIE (พี่ฝน 3 พ.ย. 69) · รูปเรียงต่อกันยาว เลื่อนดู · คลิก/แตะจุดไหนซูมจุดนั้น (สูงสุด 8 เท่า) · คลิกขวา/ปุ่ม ย่อกลับ · ใช้เหมือนกันทุกแอป+Dashboard ===== -->
