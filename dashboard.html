@@ -164,8 +164,10 @@ function buildDemo(){
 const SKEY='endo_dash_sample';
 /* 30 ธ.ค. 69 ลิงก์ตัวอย่าง ?demo → ข้อมูลสมมติเสมอ ไม่โหลดข้อมูลจริง ไม่มีธง KOSIE */const DEMO=(()=>{try{return new URLSearchParams(location.search).has('demo')}catch(e){return false}})();function sampleOn(){if(DEMO)return true;try{return localStorage.getItem(SKEY)==='1'}catch(e){return false}}
 /* แจ้งความผิดปกติให้ KOSIE (เห็นเฉพาะเปิดจาก KOPASS · แค่แจ้ง ไม่ตัดคะแนน) */
-let KP=(()=>{try{if(DEMO)return false;return new URLSearchParams(location.search).has('kosie')||sessionStorage.getItem('kp')==='1'||(window.top!==window&&/googleusercontent|script\.google/.test(document.referrer))}catch(e){return false}})();
-try{if(KP)sessionStorage.setItem('kp','1')}catch(e){}
+const DEMO_KP=DEMO&&new URLSearchParams(location.search).get('demo')==='kosie';/* ?demo=kosie = ตัวอย่างมุมมอง KOPASS */
+let KP=(()=>{try{if(DEMO)return DEMO_KP;return new URLSearchParams(location.search).has('kosie')||sessionStorage.getItem('kp')==='1'||(window.top!==window&&/googleusercontent|script\.google/.test(document.referrer))}catch(e){return false}})();
+try{if(KP&&!DEMO)sessionStorage.setItem('kp','1')}catch(e){}
+if(DEMO)buildDemo=(f=>function(){const a=f(),W=['📷 มีรูปส่งซ้ำ — รูปเดียวกับรายงานวันก่อน (ตัวอย่าง)','📅 วันที่ถ่ายรูปไม่ตรงวันรายงาน (ตัวอย่าง)','📍 พิกัดในรูปห่างจากสถานที่ในรายงานประมาณ 12 กม. (ตัวอย่าง)'];a.forEach((r,i)=>{if(i%23===5)r.warn=[W[i%3]];});return a;})(buildDemo);
 function mkWarn(o,day){const w=[];(o.dupPh||[]).forEach(q=>w.push('📷 มีรูปส่งซ้ำ — รูปเดียวกับรายงาน '+thD(q.d)+' · '+q.h+' ('+q.w+')'));
   const ds=(o.photoDates&&o.photoDates.length?o.photoDates:(o.photoMeta||[]).map(m=>m.taken)).filter(d=>d&&d!==day);
   if(ds.length)w.push('📅 วันที่ถ่ายรูป ('+[...new Set(ds)].map(thD).join(', ')+') ไม่ตรงวันรายงาน');
@@ -177,7 +179,7 @@ const APP_ID='tech',WHO_LBL='ช่าง';
 function noteWho(x){return x.from==='staff'?'↩ '+esc(x.by||'ตอบ'):x.from==='sales'?'💬 ผู้แทน '+esc(x.by||''):x.from==='endo'?'🔧 ENDO '+esc(x.by||''):'💬 KOSIE';}
 function kpNotes(r){if(!KP&&!LIVE)return '';const n=r.notes||[];return '<div class="kpn">'+n.map(x=>'<div class="'+(x.from==='staff'?'st':'ks')+'"><b>'+noteWho(x)+'</b> <span>'+esc(new Date(x.at).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</span><br>'+esc(x.t)+'</div>').join('')+'<button class="btn" data-note="'+esc(r.id)+'">💬 '+(n.length?'ตอบ / ':'')+'ถาม / แจ้ง'+WHO_LBL+'</button></div>';}
 function noteMe(){return KP?{by:'คุณโกสีห์ (KOSIE)',from:'kosie'}:{by:REVIEWER||'ผู้ตรวจ ENDO',from:'endo'};}
-function postNote(r,t){const m=noteMe();return fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:APP_ID,op:'note',id:r.id,text:t,by:m.by,from:m.from})}).then(x=>x.json()).then(j=>{if(!j.ok)throw 0;r.notes=j.notes;kpBellPaint();return j;});}
+function postNote(r,t){const m=noteMe();if(sampleOn()){r.notes=(r.notes||[]).concat([{by:m.by,from:m.from,t:t,at:new Date().toISOString()}]);kpBellPaint();return Promise.resolve({ok:true,notes:r.notes});}return fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({app:APP_ID,op:'note',id:r.id,text:t,by:m.by,from:m.from})}).then(x=>x.json()).then(j=>{if(!j.ok)throw 0;r.notes=j.notes;kpBellPaint();return j;});}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-note]');if(!b)return;const r=RECS.find(x=>x.id===b.dataset.note);if(!r)return;
   const o=document.createElement('div');o.className='kpz';o.innerHTML='<div><b>💬 ถาม / แจ้ง'+WHO_LBL+'</b><div style="font-size:12.5px;color:#666;margin:4px 0 8px">'+esc(r.hospital)+' · ข้อความขึ้นเป็นกระดิ่ง 🔔 ในแอป (ไม่ส่งอีเมล)</div><textarea rows="4" placeholder="พิมพ์คำถามหรือสิ่งที่อยากแจ้ง"></textarea><div style="text-align:right;margin-top:8px"><button class="btn" data-x>ยกเลิก</button> <button class="btn pri" data-s>ส่ง</button></div></div>';
   document.body.appendChild(o);const ta=o.querySelector('textarea');ta.focus();o.querySelector('[data-x]').onclick=()=>o.remove();
@@ -567,7 +569,7 @@ const KOSIE_H='d935041312d7ea4e6ecc8482eb389194ebfc551fbcef84725f4b80f9257f0dd1'
 (async()=>{try{const t=new URLSearchParams(location.search).get('kosie');
   if(t&&crypto.subtle){const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
     if(h===KOSIE_H){REVIEWER='คุณโกสีห์ (KOSIE)';KP=true;try{sessionStorage.setItem('endo_dash','1');sessionStorage.setItem('kp','1')}catch(e){}enter();return;}}
-  if(DEMO){REVIEWER='ผู้ชมตัวอย่าง';if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enter);else setTimeout(enter,0);return;}
+  if(DEMO){REVIEWER=DEMO_KP?'คุณโกสีห์ (KOSIE)':'ผู้ชมตัวอย่าง';if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',enter);else setTimeout(enter,0);return;}
   if(sessionStorage.getItem('endo_dash')==='1')enter();}catch(e){}})();
 </script>
 <!-- ===== ตัวดูรูปแบบ KOSIE (พี่ฝน 3 พ.ย. 69) · รูปเรียงต่อกันยาว เลื่อนดู · คลิก/แตะจุดไหนซูมจุดนั้น (สูงสุด 8 เท่า) · คลิกขวา/ปุ่ม ย่อกลับ · ใช้เหมือนกันทุกแอป+Dashboard ===== -->
